@@ -2,9 +2,9 @@
 title: Порівняти FreeRTOS і Zephyr
 created: 2026-12-01
 updated: 2026-12-01
-type: inbox
-status: inbox
-tags: []
+type: resource
+status: active
+tags: [esp32, mcu, курсова, rtos]
 source: "власний конспект"
 ---
 
@@ -23,4 +23,5 @@ source: "власний конспект"
 
 - [[Карта знань АСКС]]
 - [[Курсова — метеостанція на ESP32]]
+- [[Переривання в мікроконтролерах]]
 Питання: що легше запустити на ESP32 для курсової?
