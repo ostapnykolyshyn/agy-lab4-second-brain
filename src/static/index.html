@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Second Brain — АСКС</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Second Brain <span class="brand-sub">PARA · Вбудовані системи</span></div>
+    <div class="search-wrap">
+      <input id="search-input" type="search" placeholder="Пошук по title, тегах і тексту (напр. RISC-V, RCC_AHB1ENR, 0x40023830)..." autocomplete="off">
+      <button id="clear-filters-btn" class="btn btn-ghost" type="button">Скинути</button>
+    </div>
+    <div class="topbar-actions">
+      <button id="new-note-btn" class="btn btn-primary" type="button">Нова нотатка</button>
+      <button id="reindex-btn" class="btn btn-secondary" type="button">Переіндексувати</button>
+    </div>
+  </header>
+
+  <div id="status-banner" class="banner hidden" role="status"></div>
+
+  <main class="workspace">
+    <aside class="sidebar-left">
+      <section class="panel">
+        <h2>Категорії PARA</h2>
+        <ul id="para-list" class="para-list"></ul>
+      </section>
+      <section class="panel">
+        <h2>Хмара тегів</h2>
+        <div id="tag-cloud" class="tag-cloud"></div>
+      </section>
+    </aside>
+
+    <section class="center-pane">
+      <div class="notes-list-pane">
+        <div class="pane-header">
+          <span id="notes-count-label">Нотатки</span>
+        </div>
+        <div id="notes-list" class="notes-list"></div>
+      </div>
+
+      <div class="note-detail-pane">
+        <div id="empty-state" class="empty-state">
+          Оберіть нотатку зі списку або створіть нову в <code>notes/Inbox</code>.
+        </div>
+
+        <article id="note-view" class="note-view hidden">
+          <div class="note-header">
+            <div>
+              <div id="view-meta-badges" class="meta-badges"></div>
+              <h1 id="view-title"></h1>
+            </div>
+            <button id="edit-note-btn" class="btn btn-secondary" type="button">Редагувати</button>
+          </div>
+          <div id="view-meta-line" class="meta-line"></div>
+          <div id="view-body" class="markdown-body"></div>
+        </article>
+
+        <form id="note-form" class="note-form hidden">
+          <div class="form-header">
+            <h2 id="form-heading">Нова нотатка (Inbox)</h2>
+            <div class="form-actions">
+              <button id="cancel-edit-btn" class="btn btn-ghost" type="button">Скасувати</button>
+              <button id="save-note-btn" class="btn btn-primary" type="submit">Зберегти</button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>Title (ім'я файлу)</span>
+            <input id="field-title" type="text" required>
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Type</span>
+              <select id="field-type">
+                <option value="inbox">inbox</option>
+                <option value="project">project</option>
+                <option value="area">area</option>
+                <option value="resource">resource</option>
+                <option value="archive">archive</option>
+                <option value="moc">moc</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Status</span>
+              <select id="field-status">
+                <option value="inbox">inbox</option>
+                <option value="active">active</option>
+                <option value="done">done</option>
+                <option value="archived">archived</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Tags (через кому)</span>
+              <input id="field-tags" type="text" placeholder="stm32, dma, spi">
+            </label>
+            <label class="field">
+              <span>Source</span>
+              <input id="field-source" type="text" value="власний конспект">
+            </label>
+          </div>
+
+          <label class="field field-grow">
+            <span>Markdown вміст</span>
+            <textarea id="field-body" rows="16"></textarea>
+          </label>
+        </form>
+      </div>
+    </section>
+
+    <aside class="sidebar-right">
+      <section class="panel">
+        <h2>Backlinks</h2>
+        <div id="backlinks-list" class="backlinks-list">
+          <p class="muted">Оберіть нотатку, щоб побачити зворотні посилання.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
