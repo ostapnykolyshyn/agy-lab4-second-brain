@@ -87,6 +87,17 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(search_raw.decode("utf-8"))["total"], 1)
 
+        # Cyrillic case-insensitive search and empty search result
+        status, _, cyr_raw = self._request("GET", f"/api/notes?q={quote('ТЕСТ')}")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(cyr_raw.decode("utf-8"))["total"], 1)
+
+        status, _, empty_raw = self._request("GET", f"/api/notes?q={quote('немає_такої_нотатки')}")
+        self.assertEqual(status, 200)
+        empty_payload = json.loads(empty_raw.decode("utf-8"))
+        self.assertEqual(empty_payload["total"], 0)
+        self.assertEqual(empty_payload["notes"], [])
+
         # Update with valid mtime
         status, _, updated_raw = self._request(
             "PUT",

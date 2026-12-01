@@ -132,6 +132,139 @@ class NotesStoreTests(unittest.TestCase):
         self.assertEqual(unknown[0][0], "extra")
         self.assertEqual(body.strip(), "Привіт")
 
+    def test_search_cyrillic_case_insensitive(self) -> None:
+        self.store.create_inbox_note(
+            title="Ієрархія кеш-пам'яті",
+            body="Підсистема їжак, єдність і ґрунт для перевірки українських літер.",
+            tags=["архітектура", "мікроконтролери"],
+        )
+        self.store.create_inbox_note(
+            title="Протокол передачі даних",
+            body="Опис шини SPI без згадки кешу.",
+            tags=["шини"],
+        )
+
+        by_title = self.store.search_notes(query="ІЄРАРХІЯ")
+        self.assertEqual(len(by_title), 1)
+        self.assertEqual(by_title[0]["title"], "Ієрархія кеш-пам'яті")
+
+        by_apostrophe = self.store.search_notes(query="КЕШ-ПАМ'ЯТІ")
+        self.assertEqual(len(by_apostrophe), 1)
+
+        by_ukrainian_letters = self.store.search_notes(query="ЇЖАК ЄДНІСТЬ ҐРУНТ")
+        self.assertEqual(len(by_ukrainian_letters), 1)
+
+        by_tag_query = self.store.search_notes(query="АРХІТЕКТУРА")
+        self.assertEqual(len(by_tag_query), 1)
+
+        by_tag_filter = self.store.search_notes(tag="МІКРОКОНТРОЛЕРИ")
+        self.assertEqual(len(by_tag_filter), 1)
+
+    def test_search_empty_results(self) -> None:
+        self.store.create_inbox_note(
+            title="Нотатка про UART",
+            body="Послідовний інтерфейс мікроконтролера.",
+            tags=["uart"],
+        )
+
+        self.assertEqual(self.store.search_notes(query="неіснуючий_термін_xyz"), [])
+        self.assertEqual(self.store.search_notes(tag="відсутній_тег"), [])
+        self.assertEqual(self.store.search_notes(category="Resources", query="UART"), [])
+        self.assertEqual(self.store.search_notes(category="Inbox", query="UART неіснуюче"), [])
+
+    def test_no_broken_wikilinks_in_vault(self) -> None:
+        vault_dir = ROOT / "notes"
+        vault_store = NotesStore(vault_dir)
+        notes = vault_store.search_notes()
+        self.assertGreater(len(notes), 0)
+
+        title_index = vault_store.get_title_index()
+        broken_links: list[tuple[str, str]] = []
+        for summary in notes:
+            detail = vault_store.get_note(summary["rel_path"])
+            for link in detail["outlinks"]:
+                if not link["exists"] or link["title"].casefold() not in title_index:
+                    broken_links.append((summary["rel_path"], link["title"]))
+
+        self.assertEqual(broken_links, [], f"Знайдено биті посилання в notes/: {broken_links}")
+
+    def test_windows_edge_cases_validation_and_frontmatter_colon(self) -> None:
+        # 1. Заборонені символи (: ? " / \) при створенні та редагуванні
+        for bad_title in ['a:b', 'a?b', 'a"b', 'a/b', 'a\\b']:
+            with self.assertRaises(ValidationError):
+                self.store.create_inbox_note(title=bad_title)
+
+        # 2. Зарезервовані імена Windows (CON, nul тощо)
+        for reserved in ['CON', 'nul', 'Con', 'NUL.md', 'lpt1']:
+            with self.assertRaises(ValidationError):
+                self.store.create_inbox_note(title=reserved)
+
+        # 3. Порожній і занадто довгий title
+        for empty_title in ['', '   ']:
+            with self.assertRaises(ValidationError):
+                self.store.create_inbox_note(title=empty_title)
+        with self.assertRaises(ValidationError):
+            self.store.create_inbox_note(title='А' * 151)
+
+        # 4. Колізія регістру при створенні та перейменуванні іншої нотатки
+        first = self.store.create_inbox_note(title='Протокол MQTT', body='Текст 1')
+        with self.assertRaises(ConflictError):
+            self.store.create_inbox_note(title='протокол mqtt', body='Дубль')
+
+        second = self.store.create_inbox_note(title='Інша нотатка', body='Текст 2')
+        with self.assertRaises(ConflictError):
+            self.store.update_note(
+                rel_path=second['rel_path'],
+                expected_mtime_ns=int(second['mtime_ns']),
+                title='протокол mqtt',
+                body='Текст 2',
+                note_type='inbox',
+                status='inbox',
+                tags=[],
+                source='власний конспект',
+            )
+        with self.assertRaises(ValidationError):
+            self.store.update_note(
+                rel_path=first['rel_path'],
+                expected_mtime_ns=int(first['mtime_ns']),
+                title='Протокол: MQTT',
+                body='Текст 1',
+                note_type='inbox',
+                status='inbox',
+                tags=[],
+                source='власний конспект',
+            )
+
+        # 5. Frontmatter із двокрапкою в title (ручний запис або цитата в лапках)
+        for raw_fm, expected_title in [
+            ('---\ntitle: Тема: деталі\ncreated: 2026-12-01\n---\n\nТекст\n', 'Тема: деталі'),
+            ('---\ntitle: "АСКС: огляд"\ncreated: 2026-12-01\n---\n\nТекст\n', 'АСКС: огляд'),
+        ]:
+            meta, _, _ = parse_frontmatter(raw_fm)
+            self.assertEqual(meta['title'], expected_title)
+
+    def test_case_only_rename_updates_filename_on_windows(self) -> None:
+        created = self.store.create_inbox_note(title='Протокол MQTT', body='Опис протоколу.')
+        updated = self.store.update_note(
+            rel_path=created['rel_path'],
+            expected_mtime_ns=int(created['mtime_ns']),
+            title='протокол mqtt',
+            body='Оновлений опис.',
+            note_type='inbox',
+            status='inbox',
+            tags=['mqtt'],
+            source='власний конспект',
+        )
+        self.assertEqual(updated['rel_path'], 'Inbox/протокол mqtt.md')
+        self.assertEqual(updated['filename'], 'протокол mqtt.md')
+
+        disk_files = [p.name for p in (self.notes_dir / 'Inbox').iterdir() if p.is_file()]
+        self.assertEqual(disk_files, ['протокол mqtt.md'])
+
+        self.store.reindex()
+        reloaded = self.store.get_note('Inbox/протокол mqtt.md')
+        self.assertEqual(reloaded['title'], 'протокол mqtt')
+
 
 class MarkdownRenderTests(unittest.TestCase):
     def test_escapes_html_and_blocks_javascript_urls(self) -> None:

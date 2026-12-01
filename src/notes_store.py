@@ -713,8 +713,9 @@ class NotesStore:
 
             category = norm_rel.split("/", 1)[0]
             category_dir = (self.notes_root / category).resolve()
-            new_path = (category_dir / f"{clean_title}.md").resolve()
-            if not new_path.is_relative_to(category_dir):
+            # Keep requested filename casing: Path.resolve() on Windows adopts existing NTFS case.
+            new_path = category_dir / f"{clean_title}.md"
+            if not new_path.resolve().is_relative_to(category_dir) or new_path.parent != category_dir:
                 raise ValidationError("Недопустимий шлях для збереження нотатки.")
 
             if new_path.name.casefold() != old_path.name.casefold():
@@ -740,15 +741,15 @@ class NotesStore:
                 unknown_blocks=unknown_blocks,
             )
 
-            if old_path != new_path and old_path.name.casefold() == new_path.name.casefold():
-                # Windows NTFS case-only rename: remove old name first after atomic staging
-                tmp_stage = category_dir / f".rename_{os.getpid()}.tmp"
+            if old_path.name != new_path.name and old_path.name.casefold() == new_path.name.casefold():
+                # Windows NTFS case-only rename: compare names (WindowsPath != is case-insensitive)
+                tmp_stage = category_dir / f".rename_{os.getpid()}_{threading.get_ident()}.tmp"
                 _atomic_write_text(tmp_stage, serialized)
                 old_path.unlink()
                 os.replace(tmp_stage, new_path)
             else:
                 _atomic_write_text(new_path, serialized)
-                if old_path != new_path and old_path.exists():
+                if old_path.name != new_path.name and old_path.exists():
                     old_path.unlink()
 
             if norm_rel in self._notes and f"{category}/{new_path.name}" != norm_rel:
